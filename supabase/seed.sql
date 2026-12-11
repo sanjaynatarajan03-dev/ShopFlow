@@ -1,0 +1,2 @@
+-- Seed file placeholder.
+-- Do not add dummy business data or execute migrations yet.
