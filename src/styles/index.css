@@ -2,23 +2,26 @@
 
 @layer base {
   :root {
-    --sf-primary: #2563eb;
-    --sf-primary-hover: #1d4ed8;
-    --sf-primary-light: #dbeafe;
-    --sf-bg: #f8fafc;
+    --sf-bg-app: #f5f8f5;
     --sf-surface: #ffffff;
-    --sf-border: #e2e8f0;
-    --sf-text-primary: #0f172a;
-    --sf-text-secondary: #475569;
-    --sf-text-muted: #64748b;
-    --sf-success: #16a34a;
-    --sf-warning: #d97706;
-    --sf-danger: #dc2626;
+    --sf-evergreen: #263b32;
+    --sf-green-secondary: #2f6b4f;
+    --sf-mint-soft: #e5f1e8;
+    --sf-mint-border: #c5e0ce;
+    --sf-heading: #172b21;
+    --sf-body: #46574d;
+    --sf-secondary: #78877d;
+    --sf-clay: #d66a45;
+    --sf-border-card: #e3eae4;
+    --sf-success: #24834a;
+    --sf-warning: #c18425;
+    --sf-critical: #c74747;
+    --sf-info: #3975b8;
   }
 
   html {
     font-family:
-      'Inter',
+      'DM Sans',
       -apple-system,
       BlinkMacSystemFont,
       'Segoe UI',
@@ -27,9 +30,83 @@
   }
 
   body {
-    background-color: var(--sf-bg);
-    color: var(--sf-text-primary);
+    background-color: var(--sf-bg-app);
+    color: var(--sf-body);
     font-size: 14px;
     line-height: 1.5;
+  }
+}
+
+.font-heading {
+  font-family: 'Manrope', 'DM Sans', sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes sf-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sf-dropdown-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sf-page-enter {
+  animation: sf-page-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sf-dropdown-enter {
+  animation: sf-dropdown-enter 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sf-hero-offset-btn {
+  position: relative;
+  background-color: #163b2b;
+  color: #ffffff;
+  border-radius: 8px;
+  height: 56px;
+  border-bottom: 4px solid #d66a45;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease-out,
+    border-color 180ms ease-out;
+}
+
+.sf-hero-offset-btn:hover {
+  background-color: #24563d;
+  border-bottom-color: #d66a45;
+  transform: translateY(-3px);
+}
+
+.sf-hero-offset-btn:active {
+  transform: scale(0.97);
+  transition-duration: 100ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-page-enter,
+  .sf-dropdown-enter {
+    animation: none !important;
+  }
+
+  * {
+    transition-duration: 0.01ms !important;
   }
 }

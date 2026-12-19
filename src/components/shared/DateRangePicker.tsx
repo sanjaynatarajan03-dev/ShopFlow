@@ -18,7 +18,7 @@ export function DateRangePicker({
         value={startDate}
         onChange={(e) => onStartDateChange(e.target.value)}
         aria-label="Start date"
-        className="h-10 rounded-[8px] border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+        className="h-10 rounded-[8px] border border-[#C5E0CE] bg-white px-3 text-sm text-[#172B21] focus:border-[#2F6B4F] focus:ring-2 focus:ring-[#2F6B4F]/20 focus:outline-none"
       />
       <span className="text-xs text-[#64748B]">to</span>
       <input
@@ -26,7 +26,7 @@ export function DateRangePicker({
         value={endDate}
         onChange={(e) => onEndDateChange(e.target.value)}
         aria-label="End date"
-        className="h-10 rounded-[8px] border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+        className="h-10 rounded-[8px] border border-[#C5E0CE] bg-white px-3 text-sm text-[#172B21] focus:border-[#2F6B4F] focus:ring-2 focus:ring-[#2F6B4F]/20 focus:outline-none"
       />
     </div>
   );

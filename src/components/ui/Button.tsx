@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
-type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
+type ButtonVariant = 'primary' | 'ticket' | 'secondary' | 'outline' | 'danger' | 'ghost';
 type ButtonSize = 'sm' | 'md';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -14,19 +14,21 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#2563EB] text-white hover:bg-[#1D4ED8] focus:ring-[#2563EB]/30 border border-transparent',
+    'bg-[#263B32] text-white border border-[#263B32] border-b-[3px] border-b-[#D66A45] hover:bg-[#1E3028] focus-visible:ring-[#263B32]/30',
+  ticket:
+    'bg-[#D66A45] text-white border border-[#C05835] border-l-[4px] border-l-[#263B32]/30 hover:bg-[#C65C38] focus-visible:ring-[#D66A45]/35',
   secondary:
-    'bg-[#DBEAFE] text-[#1D4ED8] hover:bg-blue-200/80 focus:ring-[#2563EB]/20 border border-transparent',
+    'bg-white text-[#263B32] border border-[#263B32]/30 hover:border-[#263B32] hover:bg-[#F5F8F5] focus-visible:ring-[#263B32]/25',
   outline:
-    'bg-white text-[#0F172A] border border-[#E2E8F0] hover:bg-slate-50 focus:ring-[#2563EB]/20',
+    'bg-white text-[#172B21] border border-[#E3EAE4] hover:border-[#C5E0CE] hover:bg-[#F5F8F5] focus-visible:ring-[#263B32]/20',
   danger:
-    'bg-[#DC2626] text-white hover:bg-red-700 focus:ring-[#DC2626]/30 border border-transparent',
+    'bg-[#A83D35] text-white border border-[#A83D35] hover:bg-[#8F322B] focus-visible:ring-[#A83D35]/30',
   ghost:
-    'bg-transparent text-[#475569] hover:bg-slate-100 hover:text-[#0F172A] focus:ring-[#2563EB]/20 border border-transparent',
+    'bg-transparent text-[#263B32] border border-transparent hover:underline underline-offset-4 focus-visible:ring-[#263B32]/20',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-[13px]',
+  sm: 'h-9 px-3.5 text-[13px]',
   md: 'h-10 px-4 text-sm',
 };
 
@@ -39,11 +41,15 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
+  const isDisabled = disabled || isLoading;
+
   return (
     <button
-      disabled={disabled || isLoading}
+      disabled={isDisabled}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-[8px] font-medium transition-colors duration-150 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center gap-2 rounded-[6px] font-medium transition-all duration-[180ms] ease-out focus:outline-none focus-visible:ring-2',
+        !isDisabled && 'hover:-translate-y-[3px] active:scale-[0.97] active:duration-[100ms]',
+        isDisabled && 'cursor-not-allowed opacity-50',
         variantClasses[variant],
         sizeClasses[size],
         className,

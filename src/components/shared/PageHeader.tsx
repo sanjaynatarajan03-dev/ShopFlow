@@ -8,12 +8,14 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">{title}</h1>
-        {description && <p className="mt-1 text-sm text-[#475569]">{description}</p>}
+        <h1 className="font-heading text-[28px] leading-tight font-bold tracking-tight text-[#172B21]">
+          {title}
+        </h1>
+        {description && <p className="mt-1 text-sm text-[#78877D]">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
     </div>
   );
 }

@@ -10,18 +10,18 @@ interface BadgeProps {
 }
 
 const badgeClasses: Record<BadgeVariant, string> = {
-  neutral: 'bg-slate-100 text-[#475569] border-slate-200',
-  primary: 'bg-[#DBEAFE] text-[#1D4ED8] border-blue-200',
-  success: 'bg-emerald-50 text-[#16A34A] border-emerald-200',
-  warning: 'bg-amber-50 text-[#D97706] border-amber-200',
-  danger: 'bg-red-50 text-[#DC2626] border-red-200',
+  neutral: 'bg-[#F5F8F5] text-[#46574D] border-[#E3EAE4]',
+  primary: 'bg-[#E5F1E8] text-[#263B32] border-[#C5E0CE]',
+  success: 'bg-[#E5F1E8] text-[#24834A] border-[#C5E0CE]',
+  warning: 'bg-[#FEF6E7] text-[#C18425] border-[#F3D79B]',
+  danger: 'bg-[#FDECEC] text-[#C74747] border-[#F5C2C2]',
 };
 
 export function Badge({ variant = 'neutral', children, className }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-[6px] border px-2.5 py-0.5 text-xs font-semibold',
         badgeClasses[variant],
         className,
       )}

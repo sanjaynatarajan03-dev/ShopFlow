@@ -6,20 +6,17 @@ import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
-import { CategoriesPage } from '@/features/categories/CategoriesPage';
+import { LandingPage } from '@/features/landing/LandingPage';
+import { AccountsPage } from '@/features/accounts/AccountsPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { ExpensesPage } from '@/features/expenses/ExpensesPage';
-import { InventoryPage } from '@/features/inventory/InventoryPage';
 import { BusinessDetailsPage } from '@/features/onboarding/BusinessDetailsPage';
 import { OnboardingCompletePage } from '@/features/onboarding/OnboardingCompletePage';
-import { PaymentsPage } from '@/features/payments/PaymentsPage';
+import { ProcurementPage } from '@/features/procurement/ProcurementPage';
 import { ProductsPage } from '@/features/products/ProductsPage';
-import { PurchasesPage } from '@/features/purchases/PurchasesPage';
 import { ReportsPage } from '@/features/reports/ReportsPage';
 import { ReturnsPage } from '@/features/returns/ReturnsPage';
 import { SalesPage } from '@/features/sales/SalesPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
-import { SuppliersPage } from '@/features/suppliers/SuppliersPage';
 
 /**
  * UI-ONLY DEVELOPMENT PREVIEW GUARD
@@ -40,7 +37,7 @@ function ProtectedRoute() {
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <Navigate to="/dashboard" replace />,
+    element: <LandingPage />,
     errorElement: <RouteErrorBoundary />,
   },
   // Public Authentication Routes
@@ -85,14 +82,14 @@ export const router = createBrowserRouter([
         children: [
           { path: '/dashboard', element: <DashboardPage /> },
           { path: '/products', element: <ProductsPage /> },
-          { path: '/categories', element: <CategoriesPage /> },
-          { path: '/inventory', element: <InventoryPage /> },
           { path: '/sales', element: <SalesPage /> },
-          { path: '/purchases', element: <PurchasesPage /> },
-          { path: '/suppliers', element: <SuppliersPage /> },
+          { path: '/procurement', element: <ProcurementPage /> },
+          { path: '/purchases', element: <Navigate to="/procurement" replace /> },
+          { path: '/suppliers', element: <Navigate to="/procurement" replace /> },
           { path: '/returns', element: <ReturnsPage /> },
-          { path: '/expenses', element: <ExpensesPage /> },
-          { path: '/payments', element: <PaymentsPage /> },
+          { path: '/accounts', element: <AccountsPage /> },
+          { path: '/expenses', element: <Navigate to="/accounts" replace /> },
+          { path: '/payments', element: <Navigate to="/accounts" replace /> },
           { path: '/reports', element: <ReportsPage /> },
           { path: '/settings', element: <SettingsPage /> },
         ],

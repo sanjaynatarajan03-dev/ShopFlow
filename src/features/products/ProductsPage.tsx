@@ -1,373 +1,464 @@
 import { useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronDown, ChevronUp, Package, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Package, Plus, RotateCcw, Search } from 'lucide-react';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { NoticeBanner, type Notice } from '@/components/shared/NoticeBanner';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { SearchInput } from '@/components/shared/SearchInput';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Dialog } from '@/components/ui/Dialog';
-import { Input } from '@/components/ui/Input';
-import { Tabs } from '@/components/ui/Tabs';
-import { INITIAL_PRODUCTS, formatINR, type MockProduct } from '@/data/mockData';
-import {
-  addProductSchema,
-  editProductSchema,
-  type AddProductFormValues,
-  type EditProductFormValues,
-} from './schemas';
+import { INITIAL_PRODUCTS, type MockProduct } from '@/data/mockData';
+import { SYSTEM_CATEGORIES, classifyProduct } from './services/categoryClassifier';
+import { ProductInspector, type ProductMovement } from './components/ProductInspector';
+import { ProductSummaryStrip } from './components/ProductSummaryStrip';
+import { QuickAddDrawer } from './components/QuickAddDrawer';
+import { StockAdjustModal } from './components/StockAdjustModal';
+import { StockLedger } from './components/StockLedger';
+import type { AddProductFormValues, EditProductFormValues } from './schemas';
 
-type ProductsTab = 'listing' | 'add';
+type CatalogueView = 'all' | 'low_stock' | 'out_of_stock' | 'recent' | 'archived';
+type StockFilter = 'all' | 'healthy' | 'low' | 'out';
+type SortOption = 'name_asc' | 'price_desc' | 'price_asc' | 'stock_asc';
 
 export function ProductsPage() {
-  const [products, setProducts] = useState<MockProduct[]>(INITIAL_PRODUCTS);
-  const [activeTab, setActiveTab] = useState<ProductsTab>('listing');
+  const normalizedInitialProducts = useMemo(
+    () =>
+      INITIAL_PRODUCTS.map((p) => ({
+        ...p,
+        categoryId: classifyProduct(p.name, 'default').categoryId,
+      })),
+    [],
+  );
+
+  const [products, setProducts] = useState<MockProduct[]>(normalizedInitialProducts);
+  const [archivedProducts, setArchivedProducts] = useState<MockProduct[]>([]);
+  const [movements, setMovements] = useState<ProductMovement[]>([
+    {
+      id: 'MOV-001',
+      productId: 'PRD-1001',
+      type: 'Addition',
+      quantity: 20,
+      previousStock: 22,
+      resultingStock: 42,
+      reference: 'PO-2026-041',
+      date: '2026-12-16',
+    },
+    {
+      id: 'MOV-002',
+      productId: 'PRD-1002',
+      type: 'Reduction',
+      quantity: -4,
+      previousStock: 12,
+      resultingStock: 8,
+      reference: 'INV-2026-108',
+      date: '2026-12-16',
+    },
+  ]);
+  const [activeView, setActiveView] = useState<CatalogueView>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [stockFilter, setStockFilter] = useState<StockFilter>('all');
+  const [sortBy, setSortBy] = useState<SortOption>('name_asc');
+
+  const [selectedProduct, setSelectedProduct] = useState<MockProduct | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<MockProduct | null>(null);
-  const [deletingProduct, setDeletingProduct] = useState<MockProduct | null>(null);
+  const [adjustingProduct, setAdjustingProduct] = useState<MockProduct | null>(null);
+  const [archivingProduct, setArchivingProduct] = useState<MockProduct | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
+  const categoryMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const cat of SYSTEM_CATEGORIES) {
+      map[cat.id] = cat.name;
+    }
+    return map;
+  }, []);
+
+  const lowStockCount = useMemo(
+    () => products.filter((p) => p.currentStock > 0 && p.currentStock <= p.reorderThreshold).length,
+    [products],
+  );
+  const outOfStockCount = useMemo(
+    () => products.filter((p) => p.currentStock <= 0).length,
+    [products],
+  );
+  const inventoryValue = useMemo(
+    () =>
+      products.reduce((sum, p) => {
+        const stock = Number.isFinite(p.currentStock) ? Math.max(0, p.currentStock) : 0;
+        const cost = Number.isFinite(p.purchasePrice) ? Math.max(0, p.purchasePrice) : 0;
+        return sum + stock * cost;
+      }, 0),
+    [products],
+  );
+
+  const baseList = useMemo(() => {
+    if (activeView === 'archived') return archivedProducts;
+    if (activeView === 'low_stock') {
+      return products.filter((p) => p.currentStock > 0 && p.currentStock <= p.reorderThreshold);
+    }
+    if (activeView === 'out_of_stock') {
+      return products.filter((p) => p.currentStock <= 0);
+    }
+    if (activeView === 'recent') {
+      return products.slice(0, 5);
+    }
+    return products;
+  }, [activeView, products, archivedProducts]);
+
   const filteredProducts = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return products;
-    return products.filter((product) => product.name.toLowerCase().includes(query));
-  }, [products, searchQuery]);
-
-  const addForm = useForm<AddProductFormValues>({
-    resolver: zodResolver(addProductSchema),
-    defaultValues: {
-      name: '',
-      sku: '',
-      sellingPrice: 0,
-      purchasePrice: 0,
-      openingStock: 0,
-    },
-  });
-
-  const editForm = useForm<EditProductFormValues>({
-    resolver: zodResolver(editProductSchema),
-    defaultValues: {
-      name: '',
-      sku: '',
-      sellingPrice: 0,
-      purchasePrice: 0,
-    },
-  });
-
-  const handleToggleExpand = (id: string) => {
-    setExpandedId((prev) => (prev === id ? null : id));
-  };
-
-  const handleOpenEdit = (product: MockProduct) => {
-    setEditingProduct(product);
-    editForm.reset({
-      name: product.name,
-      sku: product.sku,
-      sellingPrice: product.sellingPrice,
-      purchasePrice: product.purchasePrice,
+    const q = searchQuery.trim().toLowerCase();
+    const list = baseList.filter((p) => {
+      if (q && !p.name.toLowerCase().includes(q) && !p.sku.toLowerCase().includes(q)) {
+        return false;
+      }
+      if (categoryFilter !== 'all' && p.categoryId !== categoryFilter) {
+        return false;
+      }
+      if (stockFilter === 'healthy' && p.currentStock <= p.reorderThreshold) return false;
+      if (stockFilter === 'low' && (p.currentStock <= 0 || p.currentStock > p.reorderThreshold)) {
+        return false;
+      }
+      if (stockFilter === 'out' && p.currentStock > 0) return false;
+      return true;
     });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'price_desc') return b.sellingPrice - a.sellingPrice;
+      if (sortBy === 'price_asc') return a.sellingPrice - b.sellingPrice;
+      if (sortBy === 'stock_asc') return a.currentStock - b.currentStock;
+      return a.name.localeCompare(b.name);
+    });
+  }, [baseList, searchQuery, categoryFilter, stockFilter, sortBy]);
+
+  const hasActiveFilters =
+    searchQuery.trim() !== '' || categoryFilter !== 'all' || stockFilter !== 'all';
+
+  const handleClearFilters = () => {
+    setSearchQuery('');
+    setCategoryFilter('all');
+    setStockFilter('all');
   };
 
-  const handleAddSubmit = addForm.handleSubmit((values) => {
+  const handleCreateProduct = (
+    values: AddProductFormValues & { categoryId: string; unit: string; reorderThreshold: number },
+  ) => {
     const newProduct: MockProduct = {
-      id: `PRD-${1000 + products.length + 1}`,
+      id: `PRD-${1000 + products.length + archivedProducts.length + 1}`,
       name: values.name.trim(),
       sku: values.sku?.trim() || '',
-      categoryId: 'cat-1',
+      categoryId: values.categoryId,
       sellingPrice: values.sellingPrice,
       purchasePrice: values.purchasePrice,
       currentStock: values.openingStock,
-      reorderThreshold: 10,
-      unit: 'pcs',
+      reorderThreshold: values.reorderThreshold,
+      unit: values.unit,
     };
 
     setProducts((prev) => [newProduct, ...prev]);
-    addForm.reset();
-    setActiveTab('listing');
-    setNotice({ type: 'success', message: `Preview: "${newProduct.name}" added to listing.` });
-  });
+    setDrawerOpen(false);
+    setNotice({ type: 'success', message: `Preview: "${newProduct.name}" added to catalogue.` });
+  };
 
-  const handleEditSubmit = editForm.handleSubmit((values) => {
-    if (!editingProduct) return;
-    setProducts((prev) =>
-      prev.map((item) =>
-        item.id === editingProduct.id
+  const handleUpdateProduct = (
+    id: string,
+    values: EditProductFormValues & { categoryId: string },
+  ) => {
+    const updateList = (list: MockProduct[]) =>
+      list.map((item) =>
+        item.id === id
           ? {
               ...item,
               name: values.name.trim(),
               sku: values.sku?.trim() || '',
+              categoryId: values.categoryId,
               sellingPrice: values.sellingPrice,
               purchasePrice: values.purchasePrice,
             }
           : item,
-      ),
-    );
+      );
+
+    setProducts(updateList);
+    setArchivedProducts(updateList);
+    if (selectedProduct?.id === id) {
+      setSelectedProduct((prev) =>
+        prev
+          ? {
+              ...prev,
+              name: values.name.trim(),
+              sku: values.sku?.trim() || '',
+              categoryId: values.categoryId,
+              sellingPrice: values.sellingPrice,
+              purchasePrice: values.purchasePrice,
+            }
+          : null,
+      );
+    }
     setEditingProduct(null);
+    setDrawerOpen(false);
     setNotice({ type: 'success', message: 'Preview: Product details updated.' });
-  });
+  };
+
+  const handleConfirmStockAdjust = (productId: string, newStock: number, reason: string) => {
+    const target = products.find((p) => p.id === productId);
+    const previousStock = target?.currentStock ?? 0;
+    const delta = newStock - previousStock;
+
+    setProducts((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, currentStock: newStock } : p)),
+    );
+    if (selectedProduct?.id === productId) {
+      setSelectedProduct((prev) => (prev ? { ...prev, currentStock: newStock } : null));
+    }
+    setMovements((prev) => [
+      {
+        id: `MOV-${String(prev.length + 1).padStart(3, '0')}`,
+        productId,
+        type: delta > 0 ? 'Addition' : delta < 0 ? 'Reduction' : 'Adjustment',
+        quantity: delta,
+        previousStock,
+        resultingStock: newStock,
+        reference: reason,
+        date: new Date().toISOString().slice(0, 10),
+      },
+      ...prev,
+    ]);
+    setAdjustingProduct(null);
+    setNotice({
+      type: 'success',
+      message: `Preview: Stock adjusted (${reason}). New quantity: ${newStock}.`,
+    });
+  };
 
   const handleArchiveConfirm = () => {
-    if (!deletingProduct) return;
-    setProducts((prev) => prev.filter((item) => item.id !== deletingProduct.id));
-    if (expandedId === deletingProduct.id) {
-      setExpandedId(null);
+    if (!archivingProduct) return;
+    setProducts((prev) => prev.filter((p) => p.id !== archivingProduct.id));
+    setArchivedProducts((prev) => [archivingProduct, ...prev]);
+    if (selectedProduct?.id === archivingProduct.id) {
+      setSelectedProduct(null);
     }
-    setDeletingProduct(null);
-    setNotice({ type: 'success', message: 'Preview: Product archived from listing.' });
+    setArchivingProduct(null);
+    setNotice({ type: 'success', message: 'Preview: Product archived from active catalogue.' });
   };
+
+  const navTabs: { id: CatalogueView; label: string; count: number }[] = [
+    { id: 'all', label: 'All Products', count: products.length },
+    { id: 'low_stock', label: 'Low Stock', count: lowStockCount },
+    { id: 'out_of_stock', label: 'Out of Stock', count: outOfStockCount },
+    { id: 'recent', label: 'Recently Added', count: Math.min(5, products.length) },
+    { id: 'archived', label: 'Archived', count: archivedProducts.length },
+  ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Products"
-        description="Manage your product catalog and opening stock."
-      />
-
-      <Tabs
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        ariaLabel="Products sections"
-        items={[
-          { id: 'listing', label: 'Product Listing' },
-          { id: 'add', label: 'Add Product', icon: <Plus className="h-4 w-4" /> },
-        ]}
+        description="Manage your product catalogue, pricing and stock."
+        actions={
+          <Button
+            variant="primary"
+            onClick={() => {
+              setEditingProduct(null);
+              setDrawerOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            Add Product
+          </Button>
+        }
       />
 
       <NoticeBanner notice={notice} onDismiss={() => setNotice(null)} />
 
-      {activeTab === 'listing' ? (
-        <section className="space-y-4" aria-label="Product Listing">
-          <SearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search products by name..."
-            ariaLabel="Search products by name"
-          />
+      <ProductSummaryStrip
+        totalCount={products.length + archivedProducts.length}
+        inventoryValue={inventoryValue}
+        activeCount={products.length}
+        lowStockCount={lowStockCount}
+      />
 
-          {filteredProducts.length === 0 ? (
-            <EmptyState
-              icon={<Package className="h-8 w-8" />}
-              title={searchQuery.trim() ? 'No matching products found' : 'No products added yet'}
-              description={
-                searchQuery.trim()
-                  ? 'Try a different search term.'
-                  : 'Switch to Add Product to create your first product.'
-              }
-            />
-          ) : (
-            <div className="space-y-2.5">
-              {filteredProducts.map((product) => {
-                const isExpanded = expandedId === product.id;
-
-                return (
-                  <Card key={product.id} className="overflow-hidden transition-shadow hover:shadow-xs">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleExpand(product.id)}
-                      aria-expanded={isExpanded}
-                      className="flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2563EB]/30"
-                    >
-                      <span className="text-sm font-medium text-[#0F172A]">{product.name}</span>
-                      {isExpanded ? (
-                        <ChevronUp className="h-4 w-4 shrink-0 text-[#64748B]" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4 shrink-0 text-[#64748B]" />
-                      )}
-                    </button>
-
-                    <div
-                      className={`grid transition-all duration-200 ease-in-out ${
-                        isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                      }`}
-                    >
-                      <div className="overflow-hidden">
-                        <div className="border-t border-[#E2E8F0] px-5 py-4">
-                          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                            <div>
-                              <dt className="text-xs font-medium text-[#64748B]">Product Name</dt>
-                              <dd className="mt-0.5 font-medium text-[#0F172A]">{product.name}</dd>
-                            </div>
-                            <div>
-                              <dt className="text-xs font-medium text-[#64748B]">Product ID</dt>
-                              <dd className="mt-0.5 font-mono text-xs text-[#475569]">
-                                {product.id}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-xs font-medium text-[#64748B]">SKU</dt>
-                              <dd className="mt-0.5 font-mono text-xs text-[#475569]">
-                                {product.sku || '—'}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-xs font-medium text-[#64748B]">Selling Price</dt>
-                              <dd className="mt-0.5 font-medium text-[#0F172A]">
-                                {formatINR(product.sellingPrice)}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-xs font-medium text-[#64748B]">Cost Price</dt>
-                              <dd className="mt-0.5 font-medium text-[#0F172A]">
-                                {formatINR(product.purchasePrice)}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-xs font-medium text-[#64748B]">Stock Quantity</dt>
-                              <dd className="mt-0.5 font-medium text-[#0F172A]">
-                                {product.currentStock} {product.unit}
-                              </dd>
-                            </div>
-                          </dl>
-
-                          <div className="mt-5 flex flex-wrap justify-end gap-2.5 border-t border-[#E2E8F0] pt-4">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleOpenEdit(product)}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                              Edit Product
-                            </Button>
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              onClick={() => setDeletingProduct(product)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              Delete Product
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      ) : (
-        <Card className="p-6">
-          <h2 className="text-base font-semibold text-[#0F172A]">Add New Product</h2>
-          <p className="mt-1 text-[13px] text-[#475569]">
-            Product ID is automatically generated by the database. SKU is optional.
-          </p>
-
-          <form onSubmit={handleAddSubmit} className="mt-6 space-y-5" noValidate>
-            <Input
-              label="Product Name"
-              required
-              {...addForm.register('name')}
-              placeholder="e.g., Tata Salt (1 kg)"
-              error={addForm.formState.errors.name?.message}
-            />
-
-            <Input
-              label="SKU (optional)"
-              {...addForm.register('sku')}
-              placeholder="e.g., SALT-1KG"
-              error={addForm.formState.errors.sku?.message}
-            />
-
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-              <Input
-                label="Selling Price (₹)"
-                type="number"
-                step="0.01"
-                min="0"
-                {...addForm.register('sellingPrice')}
-                error={addForm.formState.errors.sellingPrice?.message}
-              />
-              <Input
-                label="Cost Price (₹)"
-                type="number"
-                step="0.01"
-                min="0"
-                {...addForm.register('purchasePrice')}
-                error={addForm.formState.errors.purchasePrice?.message}
-              />
-              <Input
-                label="Opening Stock Quantity"
-                type="number"
-                step="1"
-                min="0"
-                {...addForm.register('openingStock')}
-                error={addForm.formState.errors.openingStock?.message}
-              />
-            </div>
-
-            <div className="flex justify-end gap-3 border-t border-[#E2E8F0] pt-5">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  addForm.reset();
-                  setActiveTab('listing');
-                }}
+      {/* Catalogue Navigation Strip */}
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#E3EAE4] pb-2">
+        {navTabs.map((tab) => {
+          const isActive = activeView === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveView(tab.id)}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-[8px] px-3.5 py-2 text-sm font-medium transition-colors duration-150 ${
+                isActive
+                  ? 'bg-[#E5F1E8] font-semibold text-[#163B2B]'
+                  : 'text-[#46574D] hover:bg-white hover:text-[#172B21]'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`font-mono-num rounded-full px-1.5 py-0.5 text-[11px] ${
+                  isActive ? 'bg-[#163B2B] text-white' : 'bg-[#E3EAE4]/70 text-[#78877D]'
+                }`}
               >
-                Cancel
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Compact Search and Filtering Toolbar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#78877D]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by product name, SKU or barcode..."
+            className="h-10 w-full rounded-[8px] border border-[#C5E0CE] bg-white pr-3 pl-9 text-sm text-[#172B21] placeholder:text-[#78877D] focus:border-[#2F6B4F] focus:ring-2 focus:ring-[#2F6B4F]/20 focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            aria-label="Filter by category"
+            className="h-10 rounded-[8px] border border-[#E3EAE4] bg-white px-3 text-xs font-medium text-[#172B21] focus:border-[#2F6B4F] focus:outline-none"
+          >
+            <option value="all">All Categories</option>
+            {SYSTEM_CATEGORIES.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={stockFilter}
+            onChange={(e) => setStockFilter(e.target.value as StockFilter)}
+            aria-label="Filter by stock status"
+            className="h-10 rounded-[8px] border border-[#E3EAE4] bg-white px-3 text-xs font-medium text-[#172B21] focus:border-[#2F6B4F] focus:outline-none"
+          >
+            <option value="all">All Stock Status</option>
+            <option value="healthy">Healthy</option>
+            <option value="low">Low Stock</option>
+            <option value="out">Out of Stock</option>
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            aria-label="Sort products"
+            className="h-10 rounded-[8px] border border-[#E3EAE4] bg-white px-3 text-xs font-medium text-[#172B21] focus:border-[#2F6B4F] focus:outline-none"
+          >
+            <option value="name_asc">Name (A–Z)</option>
+            <option value="price_desc">Price (High–Low)</option>
+            <option value="price_asc">Price (Low–High)</option>
+            <option value="stock_asc">Stock (Low–High)</option>
+          </select>
+
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" onClick={handleClearFilters}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Clear
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Stock Ledger or Empty States */}
+      {products.length === 0 && activeView !== 'archived' ? (
+        <EmptyState
+          icon={<Package className="h-6 w-6" />}
+          title="No products added yet"
+          description="Start building your retail catalogue by adding your first product."
+          action={
+            <Button
+              variant="primary"
+              onClick={() => {
+                setEditingProduct(null);
+                setDrawerOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Add Your First Product
+            </Button>
+          }
+        />
+      ) : filteredProducts.length === 0 ? (
+        <EmptyState
+          icon={<Package className="h-6 w-6" />}
+          title="No products found"
+          description="Try adjusting your search query or clearing active filters."
+          action={
+            hasActiveFilters ? (
+              <Button variant="secondary" onClick={handleClearFilters}>
+                Clear Filters
               </Button>
-              <Button type="submit">Save Product</Button>
-            </div>
-          </form>
-        </Card>
+            ) : undefined
+          }
+        />
+      ) : (
+        <StockLedger
+          products={filteredProducts}
+          selectedId={selectedProduct?.id ?? null}
+          categoryMap={categoryMap}
+          isArchivedView={activeView === 'archived'}
+          onSelect={(p) => setSelectedProduct(p)}
+          onEdit={(p) => {
+            setEditingProduct(p);
+            setDrawerOpen(true);
+          }}
+          onAdjustStock={(p) => setAdjustingProduct(p)}
+          onArchive={(p) => setArchivingProduct(p)}
+        />
       )}
 
-      <Dialog
-        open={Boolean(editingProduct)}
-        title="Edit Product"
-        onClose={() => setEditingProduct(null)}
-      >
-        <form onSubmit={handleEditSubmit} className="space-y-4" noValidate>
-          <Input
-            label="Product Name"
-            required
-            {...editForm.register('name')}
-            error={editForm.formState.errors.name?.message}
-          />
-          <Input
-            label="SKU (optional)"
-            {...editForm.register('sku')}
-            error={editForm.formState.errors.sku?.message}
-          />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Selling Price (₹)"
-              type="number"
-              step="0.01"
-              min="0"
-              {...editForm.register('sellingPrice')}
-              error={editForm.formState.errors.sellingPrice?.message}
-            />
-            <Input
-              label="Cost Price (₹)"
-              type="number"
-              step="0.01"
-              min="0"
-              {...editForm.register('purchasePrice')}
-              error={editForm.formState.errors.purchasePrice?.message}
-            />
-          </div>
-          <div className="flex justify-end gap-3 border-t border-[#E2E8F0] pt-4">
-            <Button type="button" variant="outline" onClick={() => setEditingProduct(null)}>
-              Cancel
-            </Button>
-            <Button type="submit">Save Changes</Button>
-          </div>
-        </form>
-      </Dialog>
+      {/* Interactive Product Inspector */}
+      <ProductInspector
+        product={selectedProduct}
+        categoryName={
+          selectedProduct ? (categoryMap[selectedProduct.categoryId] ?? 'Uncategorized') : ''
+        }
+        isArchived={activeView === 'archived'}
+        movements={
+          selectedProduct ? movements.filter((m) => m.productId === selectedProduct.id) : []
+        }
+        onClose={() => setSelectedProduct(null)}
+        onEdit={(p) => {
+          setEditingProduct(p);
+          setDrawerOpen(true);
+        }}
+        onAdjustStock={(p) => setAdjustingProduct(p)}
+        onArchive={(p) => setArchivingProduct(p)}
+      />
 
+      {/* Quick Add / Edit Drawer */}
+      <QuickAddDrawer
+        open={drawerOpen}
+        editingProduct={editingProduct}
+        onClose={() => {
+          setDrawerOpen(false);
+          setEditingProduct(null);
+        }}
+        onCreate={handleCreateProduct}
+        onUpdate={handleUpdateProduct}
+      />
+
+      {/* Stock Adjustment Modal */}
+      <StockAdjustModal
+        product={adjustingProduct}
+        onClose={() => setAdjustingProduct(null)}
+        onConfirm={handleConfirmStockAdjust}
+      />
+
+      {/* Archive Confirmation */}
       <ConfirmDialog
-        open={Boolean(deletingProduct)}
-        title="Archive Product"
-        description={`Are you sure you want to archive "${deletingProduct?.name ?? ''}"? Historical sales and purchase records will be preserved.`}
-        confirmLabel="Archive Product"
+        open={Boolean(archivingProduct)}
+        onCancel={() => setArchivingProduct(null)}
         onConfirm={handleArchiveConfirm}
-        onCancel={() => setDeletingProduct(null)}
+        title="Archive Product"
+        description={`Are you sure you want to archive "${archivingProduct?.name ?? ''}"? It will be moved to the Archived tab.`}
+        confirmLabel="Archive Product"
       />
     </div>
   );
